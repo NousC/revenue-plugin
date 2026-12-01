@@ -71,19 +71,30 @@ These six labels and no others, so the same thing is always called the same thin
 unit. Read `supports` on every payload first and never write a section it marks false. Carry
 `provenance.caveats` into the Scope section or the Data Notes.
 
-| Tool | Call | What it carries |
+Every payload comes from one tool, `reports`, by `kind`. The section notes below still name each
+payload the way the report always has (`revenue_report_data` is `reports { kind: "revenue" }`, and so
+on); the fields are the same.
+
+| Payload | Call | What it carries |
 |---|---|---|
-| `revenue_report_data` | once, `{ months }` | headline, coverage, funnel, created-by-outcome, won-vs-not-won separators, velocity, leakage over open pipeline, recovery set, win/loss counts |
-| `crm_coverage_data` | once, `{ since_days: 30 }` | activity by source, commitments open, questions unanswered, risks in conversation, going dark, close dates slipped, expansion unpitched. **Check `supports.coverage_share_is_the_finding`**: when false, almost everything was logged in the CRM and a near-zero "not in CRM" share is true and misleading. Lead instead with the structured signal the CRM stores as text and cannot query. |
-| `win_loss_data` | once, `{ months }` | closed cohort, cause taxonomy with its unclassified bucket, objections, competitors, `paths` (ordered steps with the won rate beside the lost), `paths.traces`, the rep's stated reason |
-| `customer_success_data` | once | active customers and MRR, at risk with the strongest reason and quote, expansion with the product asked for, churned, the conversation-versus-CRM evidence split |
-| `insights` | once, no category | product, positioning, market and buyer themes with mention counts and verbatim evidence |
-| `metrics` | `{ measure: 'signals_raised', since_days: 30, group_by: 'kind' }` and `{ measure: 'tasks_created', since_days: 30, group_by: 'person' }` | every kind of signal raised from the record in the last 30 days, and the tasks created from it by the person each is for |
+| `revenue_report_data` | `reports { kind: "revenue", months }`, once | headline, coverage, funnel, created-by-outcome, won-vs-not-won separators, velocity, leakage over open pipeline, recovery set, win/loss counts |
+| `crm_coverage_data` | `reports { kind: "crm_coverage", since_days: 30 }`, once | activity by source, commitments open, questions unanswered, risks in conversation, going dark, close dates slipped, expansion unpitched. **Check `supports.coverage_share_is_the_finding`**: when false, almost everything was logged in the CRM and a near-zero "not in CRM" share is true and misleading. Lead instead with the structured signal the CRM stores as text and cannot query. |
+| `win_loss_data` | `reports { kind: "win_loss", months }`, once | closed cohort, cause taxonomy with its unclassified bucket, objections, competitors, `paths` (ordered steps with the won rate beside the lost), `paths.traces`, the rep's stated reason |
+| `customer_success_data` | `reports { kind: "customer_success" }`, once | active customers and MRR, at risk with the strongest reason and quote, expansion with the product asked for, churned, the conversation-versus-CRM evidence split |
+| themes | `pulse`, once, no filter | product, positioning, market and buyer themes heard across calls, with counts and verbatim evidence |
+| `metrics` | `reports { kind: "metric", measure: "signals_raised", since_days: 30 }` and `reports { kind: "metric", measure: "tasks_created", since_days: 30 }` | every kind of signal raised from the record in the last 30 days, and the tasks created from it |
 | `get_account` | once, for the single account examined in section 05 | the dated record behind that example |
 | `whoami` | once | the company name, for the title |
 
-**Budget: each tool once.** `load_skill`, `whoami`, five payloads, two `metrics`, one `get_account`,
-then `present_document`. Never re-call a payload; they carry every name, quote and figure.
+Every `reports` answer carries `kind`, `as_of` and `params`: put `as_of` and the window in the Scope
+section, so the document says when its numbers were read. A revenue answer with
+`error: "no_pipeline_history"` means there is nothing to report on yet: say so and point to
+connecting the CRM, instead of writing an empty report. On a closed workspace only an admin can read
+these; a member gets `admin_key_required`, and the honest answer is to say that.
+
+**Budget: each call once.** `whoami`, four `reports` payloads, `pulse`, two metrics, one
+`get_account`, then write the document in your own output (an artifact or a page where your host
+has one, otherwise markdown). Never re-call a payload; they carry every name, quote and figure.
 
 ## Structure
 
@@ -150,7 +161,7 @@ quote) · `prose` Business Implication.
 **04 · Expansion and Adoption.** What customers asked to buy, how much of it is represented as an
 opportunity, what the CRM has priced but recorded as never discussed, and the adoption barriers
 customers named.
-*Data: `customer_success_data.expansion`; `crm_coverage_data.expansion_unpitched`; `insights`.*
+*Data: `customer_success_data.expansion`; `crm_coverage_data.expansion_unpitched`; the `pulse` themes.*
 Blocks: `chart` or `table` of asks by product · `metrics` · `evidence` (ONE quote) · `prose`.
 
 **05 · Why Opportunities Close Won or Lost.** Say which half of the record each finding rests on:
@@ -201,13 +212,15 @@ implementation.
 
 ## Output
 
-**Build every section first, then call `present_document` ONCE.** The tool takes the whole
-document in one call and each call replaces the last, so a partial call followed by a complete one
-wastes a step and renders twice. Never present sections 00 to 02 and then "complete" it.
+**The document lives in your host, not in Northstar.** Northstar computes and keeps the numbers;
+you write the review where the reader already works: an artifact or a page if your host has them
+(Claude, ChatGPT canvas), otherwise one markdown document in your answer. Build every section first,
+then write the document once, whole. Never send sections 00 to 02 and then "complete" it.
 
-One document via `present_document`, `kind: "report"`. Pass `generated_from` with the real product
-names. Set each section's `kicker` to the formal title ("Customer Health and Retention Risk") and
-its `label` to the insight headline: the quantified finding in one line.
+Name the sources with their real product names. Give each section its formal title ("Customer Health
+and Retention Risk") and, under it, the insight headline: the quantified finding in one line. Each
+block named below (`metrics`, `table`, `chart`, `evidence`, `prose`) is the shape to draw in your
+host: a row of figures, a table, a chart, one quote, a paragraph.
 
 Then one line in the chat: the single finding you would lead with, and what you would do about it.
 
